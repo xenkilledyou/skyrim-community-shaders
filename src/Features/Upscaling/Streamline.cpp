@@ -194,8 +194,41 @@ void Streamline::CheckFeatures(IDXGIAdapter* a_adapter)
 		}
 	}
 
+	if (featureDLSS) {
+		isRTXBelow40series = IsRTXAndBelow40Series(a_adapter);
+
+		if (isRTXBelow40series)
+			logger::info("[Streamline] Older RTX GPU detected, DLSS 4.0 will be used instead of DLSS 4.5");
+		else
+			logger::info("[Streamline] Newer RTX GPU detected, DLSS 4.5 will be used instead of DLSS 4.0");
+	}
+
 	logger::info("[Streamline] DLSS {} available", featureDLSS ? "is" : "is not");
 	logger::info("[Streamline] DLSS RR {} available", featureDLSS_RR ? "is" : "is not");
+}
+
+bool Streamline::IsRTXAndBelow40Series(IDXGIAdapter* a_adapter)
+{
+	DXGI_ADAPTER_DESC adapterDesc = {};
+
+	a_adapter->GetDesc(&adapterDesc);
+
+	const UINT vendorId = adapterDesc.VendorId;
+	const UINT deviceId = adapterDesc.DeviceId;
+
+	// Check if NVIDIA
+	if (vendorId != 0x10DE)
+		return false;
+
+	// RTX 30 series (Ampere) - 0x2200-0x2600
+	if (deviceId >= 0x2200 && deviceId <= 0x2600)
+		return true;
+
+	// RTX 20 series (Turing with RT cores) - 0x1E00-0x1FFF
+	if (deviceId >= 0x1E00 && deviceId <= 0x1FFF)
+		return true;
+
+	return false;
 }
 
 void Streamline::PostDevice()
@@ -302,12 +335,53 @@ void Streamline::SetDLSSOptions()
 	dlssOptions.colorBuffersHDR = sl::Boolean::eTrue;
 	dlssOptions.useAutoExposure = sl::Boolean::eTrue;
 
-	dlssOptions.dlaaPreset = sl::DLSSPreset::ePresetJ;
-	dlssOptions.ultraQualityPreset = sl::DLSSPreset::ePresetJ;
-	dlssOptions.qualityPreset = sl::DLSSPreset::ePresetM;
-	dlssOptions.balancedPreset = sl::DLSSPreset::ePresetM;
-	dlssOptions.performancePreset = sl::DLSSPreset::ePresetM;
-	dlssOptions.ultraPerformancePreset = sl::DLSSPreset::ePresetL;
+	// User-selected DLSS model preset (0 = Default / automatic)
+	bool hasCustomPreset = false;
+	sl::DLSSPreset customPreset = sl::DLSSPreset::ePresetJ;
+	switch (globals::features::upscaling.settings.presetDLSS) {
+	case 1:
+		hasCustomPreset = true;
+		customPreset = sl::DLSSPreset::ePresetJ;
+		break;
+	case 2:
+		hasCustomPreset = true;
+		customPreset = sl::DLSSPreset::ePresetK;
+		break;
+	case 3:
+		hasCustomPreset = true;
+		customPreset = sl::DLSSPreset::ePresetL;
+		break;
+	case 4:
+		hasCustomPreset = true;
+		customPreset = sl::DLSSPreset::ePresetM;
+		break;
+	default:
+		break;
+	}
+
+	if (hasCustomPreset) {
+		dlssOptions.dlaaPreset = customPreset;
+		dlssOptions.ultraQualityPreset = customPreset;
+		dlssOptions.qualityPreset = customPreset;
+		dlssOptions.balancedPreset = customPreset;
+		dlssOptions.performancePreset = customPreset;
+		dlssOptions.ultraPerformancePreset = customPreset;
+	} else if (isRTXBelow40series) {
+		// RTX 20/30: DLSS 4.5 models (L/M) are slower here, so keep the DLSS 4.0 model except for Ultra Performance
+		dlssOptions.dlaaPreset = sl::DLSSPreset::ePresetJ;
+		dlssOptions.ultraQualityPreset = sl::DLSSPreset::ePresetJ;
+		dlssOptions.qualityPreset = sl::DLSSPreset::ePresetJ;
+		dlssOptions.balancedPreset = sl::DLSSPreset::ePresetJ;
+		dlssOptions.performancePreset = sl::DLSSPreset::ePresetJ;
+		dlssOptions.ultraPerformancePreset = sl::DLSSPreset::ePresetM;
+	} else {
+		dlssOptions.dlaaPreset = sl::DLSSPreset::ePresetJ;
+		dlssOptions.ultraQualityPreset = sl::DLSSPreset::ePresetJ;
+		dlssOptions.qualityPreset = sl::DLSSPreset::ePresetM;
+		dlssOptions.balancedPreset = sl::DLSSPreset::ePresetM;
+		dlssOptions.performancePreset = sl::DLSSPreset::ePresetM;
+		dlssOptions.ultraPerformancePreset = sl::DLSSPreset::ePresetL;
+	}
 
 	dlssOptions.preExposure = 1.0f;
 	dlssOptions.sharpness = 0.0f;

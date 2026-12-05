@@ -58,6 +58,7 @@ public:
 		float sharpnessFSR = 0.0f;
 		float sharpnessDLSS = 0.0f;
 		bool enableDLSSRR = false;
+		uint presetDLSS = 0;  // DLSS model preset: 0=Default (automatic), 1=J, 2=K, 3=L, 4=M
 	};
 
 	Settings settings;

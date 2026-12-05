@@ -34,6 +34,9 @@ public:
 	bool featureDLSS = false;
 	bool featureDLSS_RR = false;
 
+	// True on RTX 20/30 series GPUs, which lack native FP8 and run the DLSS 4.5 models (L/M) slower
+	bool isRTXBelow40series = false;
+
 	sl::ViewportHandle viewport{ 0 };
 	static constexpr uint32_t MAX_RESOLUTION = 8192;
 	HMODULE interposer = NULL;
@@ -76,6 +79,11 @@ public:
 	void LoadInterposer();
 
 	void CheckFeatures(IDXGIAdapter* a_adapter);
+
+	/**
+	 * @brief Returns true if the adapter is an NVIDIA RTX 20xx or 30xx series GPU.
+	 */
+	bool IsRTXAndBelow40Series(IDXGIAdapter* a_adapter);
 
 	void PostDevice();
 
